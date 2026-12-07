@@ -1,4 +1,10 @@
+<<<<<<< HEAD
 # Welcome to your Lovable project
+=======
+# Ana Gestão
+
+Painel de gestão da Ana Bolachas Artesanais.
+>>>>>>> 9694bebdfe802ab381601daa534784cfbd6004d3
 
 This project was built with [Lovable](https://lovable.dev).
 
