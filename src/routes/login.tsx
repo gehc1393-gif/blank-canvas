@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Cookie } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { checkSupabaseHealth } from "@/lib/diagnostics.functions";
 import { useAuthSession } from "@/lib/use-auth-session";
 
 export const Route = createFileRoute("/login")({
@@ -21,16 +22,34 @@ export const Route = createFileRoute("/login")({
 
 type AuthMode = "entrar" | "cadastro";
 
-function describeAuthError(error: unknown): string {
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === "object" && error !== null && "message" in error
-        ? String((error as { message?: unknown }).message ?? "")
-        : "";
+function authErrorText(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message?: unknown }).message ?? "")
+      : "";
+}
 
-  if (/failed to fetch|networkerror|err_network|err_connection|econnrefused/i.test(message)) {
-    return "Não foi possível alcançar o serviço de login. Verifique sua conexão e se alguma extensão (adblocker, antivírus, VPN) está bloqueando o acesso ao Supabase.";
+function isNetworkFailure(error: unknown): boolean {
+  return /failed to fetch|networkerror|err_network|err_connection|econnrefused|timeout|timed out/i.test(
+    authErrorText(error),
+  );
+}
+
+async function describeAuthError(error: unknown): Promise<string> {
+  const message = authErrorText(error);
+
+  if (isNetworkFailure(error)) {
+    if (!import.meta.env.DEV) {
+      return "Não foi possível alcançar o serviço de login. Verifique sua conexão e tente novamente.";
+    }
+    // The probe runs on the server: it tells apart "the whole machine can't reach
+    // Supabase" from "only this browser/iframe is blocked".
+    const probe = await checkSupabaseHealth();
+    console.error("[auth] teste do servidor", probe);
+    return probe.ok
+      ? "O servidor alcança o Supabase, mas o seu navegador não. Desative bloqueador de anúncios/antivírus/VPN para este site e tente de novo."
+      : `O servidor também não alcança o Supabase (${probe.detail}). Se o projeto estava pausado, aguarde alguns minutos até ele voltar a responder.`;
   }
   if (/invalid login credentials/i.test(message)) return "E-mail ou senha incorretos.";
   if (/email not confirmed/i.test(message)) return "Seu e-mail ainda não foi confirmado. Confira a caixa de entrada.";
@@ -65,7 +84,7 @@ function LoginPage() {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) {
           console.error("[auth] signInWithPassword", signInError.status, signInError.code, signInError.message);
-          setError(describeAuthError(signInError));
+          setError(await describeAuthError(signInError));
         } else {
           await navigate({ to: "/" });
         }
@@ -77,7 +96,7 @@ function LoginPage() {
         });
         if (signUpError) {
           console.error("[auth] signUp", signUpError.status, signUpError.code, signUpError.message);
-          setError(describeAuthError(signUpError));
+          setError(await describeAuthError(signUpError));
         } else if (data.session) {
           await navigate({ to: "/" });
         } else {
