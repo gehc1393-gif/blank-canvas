@@ -21,6 +21,25 @@ export const Route = createFileRoute("/login")({
 
 type AuthMode = "entrar" | "cadastro";
 
+function describeAuthError(error: unknown): string {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "object" && error !== null && "message" in error
+        ? String((error as { message?: unknown }).message ?? "")
+        : "";
+
+  if (/failed to fetch|networkerror|err_network|err_connection|econnrefused/i.test(message)) {
+    return "Não foi possível alcançar o serviço de login. Verifique sua conexão e se alguma extensão (adblocker, antivírus, VPN) está bloqueando o acesso ao Supabase.";
+  }
+  if (/invalid login credentials/i.test(message)) return "E-mail ou senha incorretos.";
+  if (/email not confirmed/i.test(message)) return "Seu e-mail ainda não foi confirmado. Confira a caixa de entrada.";
+  if (/rate limit/i.test(message)) return "Muitas tentativas seguidas. Aguarde um pouco e tente de novo.";
+  if (/password should have at least/i.test(message)) return "A senha precisa ter pelo menos 6 caracteres.";
+
+  return message || "Não foi possível completar a operação. Tente novamente.";
+}
+
 function LoginPage() {
   const navigate = useNavigate();
   const { session, loading, error: sessionError } = useAuthSession();
@@ -45,7 +64,8 @@ function LoginPage() {
       if (mode === "entrar") {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) {
-          setError("Não foi possível entrar. Confira o e-mail e a senha e tente novamente.");
+          console.error("[auth] signInWithPassword", signInError.status, signInError.code, signInError.message);
+          setError(describeAuthError(signInError));
         } else {
           await navigate({ to: "/" });
         }
@@ -56,15 +76,17 @@ function LoginPage() {
           options: { emailRedirectTo: window.location.origin },
         });
         if (signUpError) {
-          setError("Não foi possível criar a conta. Confira os dados e tente novamente.");
+          console.error("[auth] signUp", signUpError.status, signUpError.code, signUpError.message);
+          setError(describeAuthError(signUpError));
         } else if (data.session) {
           await navigate({ to: "/" });
         } else {
           setMessage("Cadastro recebido. Confira seu e-mail para confirmar a conta antes de entrar.");
         }
       }
-    } catch {
-      setError("O serviço de autenticação não respondeu. Tente novamente em instantes.");
+    } catch (err) {
+      console.error("[auth] falha na requisição de autenticação", err);
+      setError(describeAuthError(err));
     } finally {
       setBusy(false);
     }
