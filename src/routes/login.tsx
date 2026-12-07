@@ -105,7 +105,7 @@ function LoginPage() {
       }
     } catch (err) {
       console.error("[auth] falha na requisição de autenticação", err);
-      setError(describeAuthError(err));
+      setError(await describeAuthError(err));
     } finally {
       setBusy(false);
     }
