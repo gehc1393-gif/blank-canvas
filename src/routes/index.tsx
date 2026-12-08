@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { Cookie, Package, ShoppingBag, Wallet, LayoutDashboard, ArrowRight, ClipboardList, LogOut, BookOpen } from "lucide-react";
+import { Cookie, Package, ShoppingBag, Wallet, LayoutDashboard, ArrowRight, ClipboardList, LogOut, BookOpen, Factory } from "lucide-react";
 import { InventoryManager } from "@/components/inventory-manager";
 import { ProductManager } from "@/components/product-manager";
 import { SalesFinanceManager } from "@/components/sales-finance-manager";
@@ -11,6 +11,7 @@ import { PackagingManager } from "@/components/packaging-manager";
 import { PurchaseManager } from "@/components/purchase-manager";
 import { SupplierManager } from "@/components/supplier-manager";
 import { RecipeManager } from "@/components/recipe-manager";
+import { ProductionOrders } from "@/components/production-orders";
 
 // The home route ships no og:image, so serve-time hosting can inject the
 // project's social preview (explicit og:image or latest screenshot).
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Area = "compras" | "embalagens" | "fornecedores" | "visao-geral" | "estoque" | "produtos" | "receitas" | "vendas" | "financeiro";
+type Area = "compras" | "embalagens" | "fornecedores" | "visao-geral" | "estoque" | "produtos" | "receitas" | "ordens-producao" | "vendas" | "financeiro";
 
 const areas: { id: Area; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "visao-geral", label: "Visão geral", icon: LayoutDashboard },
@@ -38,6 +39,7 @@ const areas: { id: Area; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "estoque", label: "Estoque", icon: Package },
   { id: "produtos", label: "Produtos", icon: Cookie },
   { id: "receitas", label: "Receitas / Fichas Técnicas", icon: BookOpen },
+  { id: "ordens-producao", label: "Ordens de Produção", icon: Factory },
   { id: "vendas", label: "Vendas", icon: ShoppingBag },
   { id: "financeiro", label: "Financeiro", icon: Wallet },
 ];
@@ -61,6 +63,10 @@ const areaDetails: Record<Area, { title: string; description: string }> = {
   receitas: {
     title: "Receitas / Fichas Técnicas",
     description: "Consulte e mantenha as fichas de preparo das suas receitas.",
+  },
+  "ordens-producao": {
+    title: "Ordens de Produção",
+    description: "Planeje receitas, datas e materiais necessários sem movimentar o estoque.",
   },
   vendas: {
     title: "Vendas",
@@ -165,8 +171,8 @@ function Dashboard({ email, userId }: { email: string; userId: string }) {
             </div>
           </section>
 
-          <div hidden={activeArea === "compras" || activeArea === "embalagens" || activeArea === "receitas" || activeArea === "fornecedores"}>
-          <BusinessProvider key={stockVersion}>{activeArea === "compras" || activeArea === "embalagens" || activeArea === "receitas" || activeArea === "fornecedores" ? null : activeArea === "estoque" ? (
+          <div hidden={activeArea === "compras" || activeArea === "embalagens" || activeArea === "receitas" || activeArea === "fornecedores" || activeArea === "ordens-producao"}>
+          <BusinessProvider key={stockVersion}>{activeArea === "compras" || activeArea === "embalagens" || activeArea === "receitas" || activeArea === "fornecedores" || activeArea === "ordens-producao" ? null : activeArea === "estoque" ? (
             <InventoryManager userId={userId} />
           ) : activeArea === "produtos" ? (
             <ProductManager userId={userId} onViewRecipe={(id) => { setRequestedRecipeId(id); setActiveArea("receitas"); }} />
@@ -233,6 +239,7 @@ function Dashboard({ email, userId }: { email: string; userId: string }) {
           {activeArea === "embalagens" && <PackagingManager userId={userId} />}
           {activeArea === "fornecedores" && <SupplierManager userId={userId} />}
           {activeArea === "receitas" && <RecipeManager key={requestedRecipeId ?? "list"} userId={userId} initialRecipeId={requestedRecipeId} />}
+          {activeArea === "ordens-producao" && <ProductionOrders userId={userId} />}
 
           <footer className="page-footer">Um painel feito para acompanhar cada fornada. <span>♡</span></footer>
         </div>
